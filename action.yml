@@ -1,0 +1,23 @@
+name: Agent Change Scope
+description: Check changed paths against allowed directories
+inputs:
+  base:
+    description: Full trusted base commit ID
+    required: true
+  allow:
+    description: One repository-relative directory per line
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        ALLOW: ${{ inputs.allow }}
+      run: |
+        set -eu
+        args=()
+        while IFS= read -r path; do
+          if [[ -n "$path" ]]; then args+=(--allow "$path"); fi
+        done <<< "$ALLOW"
+        python3 -I "$GITHUB_ACTION_PATH/agent_change_scope.py" --base "${BASE:?Missing base}" "${args[@]}"

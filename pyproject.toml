@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-change-scope"
+version = "1.0.0"
+requires-python = ">=3.9"
+license = {file = "LICENSE"}
+
+[project.scripts]
+agent-change-scope = "agent_change_scope:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["agent_change_scope.py"]
