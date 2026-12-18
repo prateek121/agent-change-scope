@@ -8,6 +8,8 @@ agent-change-scope --allow src --allow tests
 
 A move from `deploy/config` to `src/config` reports the deletion outside the allowed directories. Git supplies NUL-delimited paths with rename detection off, so spaces and newlines survive. Use `--base FULL_COMMIT_ID` to compare a trusted commit with HEAD. Paths are repository-relative, case sensitive, and matched at directory boundaries.
 
+Checks cover the entire checkout even when run from a subdirectory with Git’s `diff.relative` setting enabled. The override applies only to the check.
+
 ## GitHub Actions
 
 Use a trusted workflow and reviewer-controlled directory list. This example checks the proposed merge result against the base commit.
@@ -24,7 +26,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: prateek121/agent-change-scope@v1.0.0
+      - uses: prateek121/agent-change-scope@v1.0.1
         with:
           base: ${{ github.event.pull_request.base.sha }}
           allow: |
@@ -39,7 +41,7 @@ This checks tracked paths, including deletions. Review file contents, symlinks, 
 In a Python 3.9+ virtual environment with Git available, run the following command.
 
 ```sh
-python3 -m pip install "git+https://github.com/prateek121/agent-change-scope.git@v1.0.0"
+python3 -m pip install "git+https://github.com/prateek121/agent-change-scope.git@v1.0.1"
 ```
 
 Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout. MIT licensed.

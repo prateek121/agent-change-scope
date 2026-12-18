@@ -28,7 +28,7 @@ def main():
             parser.error("Expected a full base commit ID")
         revisions = [args.base, "HEAD"]
     try:
-        command = ["git", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+        command = ["git", "-c", "diff.relative=false", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                    "--ignore-submodules=none", "--name-only", "-z", *revisions, "--"]
         data = subprocess.check_output(command, timeout=60)
         result = check_paths(data, args.allow)
