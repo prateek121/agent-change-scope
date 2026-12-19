@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -49,3 +50,19 @@ class ScopeTests(unittest.TestCase):
                     self.assertEqual(actual.returncode, 1 if args else 0)
                     if args:
                         self.assertEqual(actual.stdout, result.stdout)
+
+    def test_large_diff_includes_last_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args, data=b""):
+                return subprocess.check_output(["git", *args], cwd=tmp, input=data).strip()
+
+            git("init", "-q")
+            blob = git("hash-object", "-w", "--stdin", data=b"fixture").decode()
+            paths = [f"src/{i:04}" for i in range(3000)] + ["z/config"]
+            # Populate the index without creating thousands of files on disk.
+            records = "".join(f"100644 {blob}\t{path}\n" for path in paths)
+            git("update-index", "--index-info", data=records.encode())
+            cmd = [sys.executable, str(Path(__file__).with_name("agent_change_scope.py")), "--allow", "src"]
+            result = subprocess.run(cmd, cwd=tmp, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout), {"checked": 3001, "outside_scope": ["z/config"]})

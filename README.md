@@ -34,6 +34,8 @@ jobs:
             tests
 ```
 
+Keep the workflow trigger unfiltered. A `paths` or `paths-ignore` filter can skip the entire check on a large pull request. [GitHub.com documents a 3,000-file limit for path filters](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#git-diff-comparisons). The example above lets the job start and uses local Git to review the full diff.
+
 This checks tracked paths, including deletions. Review file contents, symlinks, submodule changes, unstaged and untracked files separately. A path check cannot confine a process or establish that code is safe to run.
 
 ## Install and test
