@@ -6,16 +6,60 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13"
       - run: python -m unittest discover -v
-      - run: python -m pip install .
+      - name: Build, validate and install the wheel from the source archive
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python -m pip install dist/*.whl
       - run: agent-change-scope --help
-      - uses: ./
+      - name: Commit a change inside the allowed directory on this runner
+        run: |
+          git config --local user.name "Test fixture"
+          git config --local user.email "test@example.invalid"
+          mkdir -p src
+          echo fixture > src/inside.txt
+          git add -- src/inside.txt
+          git commit -m "Add allowed fixture" -- src/inside.txt
+      - name: Accept the change under src
+        uses: ./
         with:
           base: ${{ github.sha }}
           allow: src
+          require_changes: "true"
+          summary: "true"
+      - name: Commit a change outside the directory and check the CLI result
+        env:
+          BASE: ${{ github.sha }}
+        run: |
+          mkdir -p src-old
+          echo fixture > src-old/outside.txt
+          git add -- src-old/outside.txt
+          git commit -m "Add out-of-scope fixture" -- src-old/outside.txt
+          status=0
+          agent-change-scope --base "$BASE" --allow src > "$RUNNER_TEMP/scope.json" || status=$?
+          test "$status" = 1
+          python - "$RUNNER_TEMP/scope.json" <<'PYTHON'
+          import json, sys
+          with open(sys.argv[1]) as report:
+              assert json.load(report) == {"checked": 2, "outside_scope": ["src-old/outside.txt"]}
+          PYTHON
+      - name: Reject the sibling directory
+        id: blocked
+        continue-on-error: true
+        uses: ./
+        with:
+          base: ${{ github.sha }}
+          allow: src
+          require_changes: "true"
+          summary: "true"
+      - name: Require the rejection
+        if: steps.blocked.outcome != 'failure'
+        run: exit 1

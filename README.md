@@ -1,6 +1,37 @@
 # Agent Change Scope
 
-Check whether a coding agent stayed inside the directories assigned to a task. Run from a Git checkout after staging the proposed changes.
+Check whether a coding agent changed files outside the directories assigned to a task. The check reads a local Git diff and returns JSON.
+
+## Install
+
+Install from [PyPI](https://pypi.org/project/agent-change-scope/) in a Python 3.9+ virtual environment with Git available.
+
+```sh
+python3 -m pip install agent-change-scope
+agent-change-scope --help
+```
+
+## Try an out-of-scope change
+
+This example runs in a temporary Git repository. The second file is in a sibling directory, so the check exits 1.
+
+```sh
+(
+  set -e
+  cd "$(mktemp -d)"
+  git init -q
+  mkdir src src-old
+  touch src/allowed.txt src-old/review.txt
+  git add -- src src-old
+  agent-change-scope --allow src
+)
+```
+
+Expected JSON is `{"checked": 2, "outside_scope": ["src-old/review.txt"]}`. For a private checkout, use `--summary` to print only `checked` and `outside_scope_count`. Use `--require-changes` to flag an empty comparison, for example when CI accidentally selects HEAD as both revisions.
+
+## Check a staged change
+
+From the project checkout, stage the proposed changes and run the check with your allowed directories.
 
 ```sh
 agent-change-scope --allow src --allow tests
@@ -26,9 +57,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: prateek121/agent-change-scope@v1.0.1
+      - uses: prateek121/agent-change-scope@v1.1.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
+          summary: "true"
+          require_changes: "true"
           allow: |
             src
             tests
@@ -38,12 +71,6 @@ Keep the workflow trigger unfiltered. A `paths` or `paths-ignore` filter can ski
 
 This checks tracked paths, including deletions. Review file contents, symlinks, submodule changes, unstaged and untracked files separately. A path check cannot confine a process or establish that code is safe to run.
 
-## Install and test
+## Exit codes
 
-In a Python 3.9+ virtual environment with Git available, run the following command.
-
-```sh
-python3 -m pip install "git+https://github.com/prateek121/agent-change-scope.git@v1.0.1"
-```
-
-Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout. MIT licensed.
+Exit 0 means all checked paths are allowed. Exit 1 means at least one path is outside scope or a required comparison was empty. Exit 2 means an input or Git error. Both Action options default to false. Run `python3 -m unittest discover -v` from the [source checkout](https://github.com/prateek121/agent-change-scope). MIT licensed.

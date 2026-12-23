@@ -7,6 +7,12 @@ inputs:
   allow:
     description: One repository-relative directory per line
     required: true
+  require_changes:
+    description: Fail the review if the comparison contains no changed paths
+    default: "false"
+  summary:
+    description: Report counts instead of filenames
+    default: "false"
 runs:
   using: composite
   steps:
@@ -14,10 +20,22 @@ runs:
       env:
         BASE: ${{ inputs.base }}
         ALLOW: ${{ inputs.allow }}
+        REQUIRE_CHANGES: ${{ inputs.require_changes }}
+        SUMMARY: ${{ inputs.summary }}
       run: |
         set -eu
         args=()
+        case "$REQUIRE_CHANGES" in
+          true) args+=(--require-changes) ;;
+          false) ;;
+          *) echo "require_changes must be true or false" >&2; exit 2 ;;
+        esac
+        case "$SUMMARY" in
+          true) args+=(--summary) ;;
+          false) ;;
+          *) echo "summary must be true or false" >&2; exit 2 ;;
+        esac
         while IFS= read -r path; do
-          if [[ -n "$path" ]]; then args+=(--allow "$path"); fi
+          if [[ -n "$path" ]]; then args+=("--allow=$path"); fi
         done <<< "$ALLOW"
         python3 -I "$GITHUB_ACTION_PATH/agent_change_scope.py" --base "${BASE:?Missing base}" "${args[@]}"
